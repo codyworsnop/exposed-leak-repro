@@ -106,7 +106,7 @@ class PoolHarness(
 
     fun metrics(): PoolMetrics? = pool.metrics.orElse(null)
 
-    /** `allocated - acquired - idle` — the leak signal we track. */
+    /** `allocated - acquired - idle`. Usually 0 even when connections are stuck in [PoolMetrics.acquiredSize]. */
     fun ghost(): Int = metrics()?.let { it.allocatedSize() - it.acquiredSize() - it.idleSize() } ?: 0
 
     /**
@@ -134,17 +134,18 @@ class PoolHarness(
 /* --------------------------- PoolSnapshotLogger -------------------------- */
 
 /**
- * Logs the pool's allocated/acquired/idle/ghost numbers once per second and
- * keeps a time series of ghost values so tests can assert on sustained leaks
- * rather than transient spikes (ghost spikes briefly during create/evict
- * even on a healthy pool).
+ * Logs pool metrics once per second. For this bug, **`acquired` stuck above 0 after
+ * settle** is the primary leak signal — not `ghost`, which stays 0 when all
+ * allocated connections are counted as acquired (e.g. allocated=3, acquired=3, idle=0).
  */
 class PoolSnapshotLogger(
     private val harness: PoolHarness,
     private val intervalMs: Long = 1_000,
 ) {
     val ghostSamples: MutableList<Int> = mutableListOf()
+    val acquiredSamples: MutableList<Int> = mutableListOf()
     val maxGhost = AtomicInteger(0)
+    val maxAcquired = AtomicInteger(0)
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var job: Job? = null
@@ -163,10 +164,13 @@ class PoolSnapshotLogger(
     private fun logTick() {
         val m = harness.metrics() ?: return
         val ghost = m.allocatedSize() - m.acquiredSize() - m.idleSize()
+        val acquired = m.acquiredSize()
         synchronized(ghostSamples) { ghostSamples.add(ghost) }
+        synchronized(acquiredSamples) { acquiredSamples.add(acquired) }
         if (ghost > maxGhost.get()) maxGhost.set(ghost)
+        if (acquired > maxAcquired.get()) maxAcquired.set(acquired)
         poolLog.info {
-            "pool allocated=${m.allocatedSize()} acquired=${m.acquiredSize()} " +
+            "pool allocated=${m.allocatedSize()} acquired=$acquired " +
                 "idle=${m.idleSize()} ghost=$ghost pending=${m.pendingAcquireSize()} " +
                 "max=${m.maxAllocatedSize}"
         }
@@ -210,8 +214,8 @@ private class SlowBeginConnection(
 /**
  * Captured pool state after a test's workload and settle window have run.
  *
- * `leakSignals` is the gist for assertions: empty list = pool reconciled,
- * any entries = bug fired.
+ * Primary leak signal for the Exposed begin-window bug: [finalAcquired] > 0 after settle.
+ * [finalGhost] can remain 0 because leaked connections stay in the acquired bucket.
  */
 data class LeakReport(
     val finalAllocated: Int,

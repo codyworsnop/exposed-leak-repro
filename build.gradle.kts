@@ -20,7 +20,7 @@ dependencies {
     implementation("org.jetbrains.exposed:exposed-r2dbc:1.3.0")
     implementation("io.r2dbc:r2dbc-pool:1.0.2.RELEASE")
     implementation("io.r2dbc:r2dbc-spi:1.0.0.RELEASE")
-    implementation("org.postgresql:r2dbc-postgresql:1.1.1.RELEASE")
+    implementation("org.postgresql:r2dbc-postgresql:1.0.7.RELEASE")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor:1.11.0")
     implementation("io.github.microutils:kotlin-logging-jvm:3.0.5")
@@ -34,6 +34,8 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "1G"
+    forkEvery = 1
+    systemProperty("kotest.framework.parallelism", "1")
     systemProperty("kotest.framework.timeout", "300000") // 5min per spec
 
     val orbstackSocket = System.getProperty("user.home") + "/.orbstack/run/docker.sock"
@@ -44,11 +46,11 @@ tasks.test {
     systemProperty("api.version", "1.41")
 
     testLogging {
-        events("passed", "failed", "skipped", "standardOut", "standardError")
+        events("passed", "failed", "skipped")
         showStandardStreams = true
         showExceptions = true
         showCauses = true
-        showStackTraces = true
+        showStackTraces = false
     }
 }
 

@@ -5,18 +5,14 @@
         </encoder>
     </appender>
 
-    <!-- R2DBC + reactor are extremely chatty at DEBUG; keep at WARN unless investigating -->
-    <logger name="io.r2dbc" level="WARN"/>
-    <logger name="io.r2dbc.pool" level="WARN"/>
-    <logger name="reactor" level="WARN"/>
-    <logger name="org.testcontainers" level="WARN"/>
-    <logger name="com.github.dockerjava" level="WARN"/>
+    <!-- Exposed logs a full stack trace on every pool-starvation close failure during the stress run. -->
+    <logger name="Exposed" level="ERROR"/>
+    <logger name="org.jetbrains.exposed" level="ERROR"/>
 
-    <!-- Our test logs -->
+    <!-- Pool snapshot ticks are the primary signal during the run. -->
     <logger name="R2dbcPoolSnapshot" level="INFO"/>
-    <logger name="com.figure.r2dbc.stress" level="INFO"/>
 
-    <root level="INFO">
+    <root level="WARN">
         <appender-ref ref="STDOUT"/>
     </root>
 </configuration>
