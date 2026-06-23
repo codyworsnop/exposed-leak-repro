@@ -1,16 +1,16 @@
 <configuration>
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
 
-    <!-- Exposed logs a full stack trace on every pool-starvation close failure during the stress run. -->
-    <logger name="Exposed" level="ERROR"/>
-    <logger name="org.jetbrains.exposed" level="ERROR"/>
+    <!-- Repro narrative: cancellations, errors, final pool verdict -->
+    <logger name="LeakRepro" level="INFO"/>
 
-    <!-- Pool snapshot ticks are the primary signal during the run. -->
-    <logger name="R2dbcPoolSnapshot" level="INFO"/>
+    <!-- Once the pool fills, later acquire attempts time out — useful confirmation -->
+    <logger name="Exposed" level="WARN"/>
+    <logger name="org.jetbrains.exposed" level="WARN"/>
 
     <root level="WARN">
         <appender-ref ref="STDOUT"/>
